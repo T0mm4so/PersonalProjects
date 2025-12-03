@@ -1,0 +1,82 @@
+import pandas as pd
+import numpy as np
+from xgboost import XGBRegressor
+import os
+
+def train(df_all):    
+    features = [
+        'giornata', 'HP', 'AP', 'PCH', 'PCA', 'MH', 'MA',
+        'PL3MH', 'PL3MA', 'GF3MH', 'GF3MA', 'GS3MH', 'GS3MA',
+        'PL7MH', 'PL7MA', 'GF7MH', 'GF7MA', 'GS7MH', 'GS7MA',
+        'PL15MH', 'PL15MA', 'GF15MH', 'GF15MA', 'GS15MH', 'GS15MA'
+    ]
+    
+    X = df_all[features]
+    
+    # Prepara le feature dummy (X_team)
+    X_team = pd.get_dummies(df_all[['HomeTeam', 'AwayTeam']], columns=['HomeTeam', 'AwayTeam'], drop_first=True)
+    X = pd.concat([X, X_team], axis=1)
+
+    y_home = df_all['FTHG']
+    model_home = XGBRegressor(
+        n_estimators=400, learning_rate=0.05, max_depth=6, subsample=0.8,
+        colsample_bytree=0.8, min_child_weight=3, gamma=0.5,
+        objective="count:poisson",
+        eval_metric="rmse"
+    )
+    model_home.fit(X, y_home)
+
+    y_away = df_all['FTAG']
+    model_away = XGBRegressor(
+        n_estimators=400, learning_rate=0.05, max_depth=6, subsample=0.8,
+        colsample_bytree=0.8, min_child_weight=3, gamma=0.5,
+        objective="count:poisson",
+        eval_metric="rmse"
+    )
+    model_away.fit(X, y_away)
+    
+    # Restituisce entrambi i modelli e le feature
+    return model_home, model_away, X.columns.tolist()
+
+def result_matchday(df_input, giornata, dfnextMatch):
+    model_home, model_away, training_features = train(df_input)
+
+    numerical_features = [
+        'giornata', 'HP', 'AP', 'PCH', 'PCA', 'MH', 'MA',
+        'PL3MH', 'PL3MA', 'GF3MH', 'GF3MA', 'GS3MH', 'GS3MA',
+        'PL7MH', 'PL7MA', 'GF7MH', 'GF7MA', 'GS7MH', 'GS7MA',
+        'PL15MH', 'PL15MA', 'GF15MH', 'GF15MA', 'GS15MH', 'GS15MA'
+    ]
+    
+    # Prepara le feature di previsione (dfNextMatch)
+    X_num = dfNextMatch[numerical_features]
+    X_team = pd.get_dummies(dfNextMatch[['HomeTeam', 'AwayTeam']], columns=['HomeTeam', 'AwayTeam'], drop_first=True)
+    X_predict = pd.concat([X_num, X_team], axis=1)
+
+    X_final = X_predict.reindex(columns=training_features, fill_value=0)
+
+    predicted_home = model_home.predict(X_final)
+    predicted_away = model_away.predict(X_final)
+    
+    dfNextMatch['xGH'] = np.maximum(0, predicted_home) 
+    dfNextMatch['xGA'] = np.maximum(0, predicted_away) 
+
+    # Stampa i risultati
+    print("\n Goal previsti (Expected Goals - xG)")
+    print("Home       | Away       | xG Home | xG Away")
+    print("---------------------------------------------")
+    for _, row in dfNextMatch.iterrows():
+        print(f"{row['HomeTeam']:<10} | {row['AwayTeam']:<10} | "
+              f"{row['xGH']:.2f}    | {row['xGA']:.2f}")
+
+if __name__ == "__main__":
+    base_path = '02-Serie A\DatasetSA'
+
+    df2223 = pd.read_csv(os.path.join(base_path, 'serieA_2223_clean_new.csv'))
+    df2324 = pd.read_csv(os.path.join(base_path, 'serieA_2324_clean_new.csv'))
+    df2425 = pd.read_csv(os.path.join(base_path, 'serieA_2425_clean_new.csv'))
+    df2526 = pd.read_csv(os.path.join(base_path, 'serieA_2526_clean_new.csv'))
+    dfNextMatch = pd.read_csv(os.path.join(base_path, 'serieA_2526_next_match.csv'))
+    df_complete = pd.concat([df2223, df2324, df2425, df2526], ignore_index=True)
+
+    result_matchday(df_complete, 14, dfNextMatch)
