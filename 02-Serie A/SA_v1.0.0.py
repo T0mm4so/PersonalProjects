@@ -2,6 +2,8 @@ import pandas as pd
 import numpy as np
 from xgboost import XGBRegressor
 import os
+import math
+from scipy.stats import poisson as psn
 
 def train(df_all):    
     features = [
@@ -68,6 +70,51 @@ def result_matchday(df_input, giornata, dfnextMatch):
     for _, row in dfNextMatch.iterrows():
         print(f"{row['HomeTeam']:<10} | {row['AwayTeam']:<10} | "
               f"{row['xGH']:.2f}    | {row['xGA']:.2f}")
+        
+    return dfNextMatch
+
+
+def prob_winner_poisson(db, max_goals):
+    for index, row in db.iterrows():
+        VH = 0.0
+        VA = 0.0
+        PAH = 0.0
+
+        xGH = row["xGH"]
+        xGA = row["xGA"]
+
+        for i in range(max_goals):
+            for j in range(max_goals):
+                
+                prob = poisson(i, xGH) * poisson(j, xGA)
+                
+                if i > j:
+                    VH += prob
+                elif i < j:
+                    VA += prob
+                else:
+                    PAH += prob
+        
+        db.loc[index, "VH"] = VH*100
+        db.loc[index, "VA"] = VA*100
+        db.loc[index, "PAH"] = PAH*100
+        db.loc[index, "Ptot"] = (PAH + VA + VH)*100
+
+    # Stampa i risultati
+    print("\nProbabilità vittoria)")
+    print("Home       | Away       | P Home   | P Away   | P Draw")
+    print("--------------------------------------------------------")
+    for _, row in dfNextMatch.iterrows():
+        print(f"{row['HomeTeam']:<10} | {row['AwayTeam']:<10} | "
+              f"{row['VH']:.2f}    | {row['VA']:.2f}    | {row['PAH']:.2f}")    
+            
+    return
+
+def poisson(k, lba):
+    #p = pow(lba,k)*pow(math.e, (-1)*lba)/math.factorial(k)
+    #p = (lba ** k) * math.exp(-lba) / math.factorial(k)
+    p = psn.pmf(k, lba)
+    return p
 
 if __name__ == "__main__":
     base_path = '02-Serie A\DatasetSA'
@@ -79,4 +126,5 @@ if __name__ == "__main__":
     dfNextMatch = pd.read_csv(os.path.join(base_path, 'serieA_2526_next_match_2.csv'))
     #df_complete = pd.concat([df2223, df2324, df2425, df2526], ignore_index=True)
 
-    result_matchday(df2526, 14, dfNextMatch)
+    db = result_matchday(df2526, 14, dfNextMatch)
+    prob_winner_poisson(db, 15)
