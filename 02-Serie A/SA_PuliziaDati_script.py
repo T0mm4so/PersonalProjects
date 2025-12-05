@@ -29,7 +29,7 @@ def add_form(db, df_long_norm, n):
     db[f"GS{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
     db[f"GS{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
 
-def modify_DB(df_csv):
+def modify_DB(df_csv, n):
     features = ['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'FTR'] #Half Time Result (H=Home Win, D=Draw, A=Away Win)
     df_csv = df_csv[features]
     db = df_csv.copy()
@@ -107,23 +107,27 @@ def modify_DB(df_csv):
     # dataset long
     df_long = pd.concat([df_home, df_away]).sort_values(by="giornata")
     
-    add_form(db, df_long, 3)
-    add_form(db, df_long, 7)
-    add_form(db, df_long, 15)
+    for i in n:
+        add_form(db, df_long, i)
     
     return db
 
 if __name__ == "__main__":
-    df2223 = pd.read_csv('02-Serie A/DatasetSA/season-2223.csv')
-    df2324 = pd.read_csv('02-Serie A/DatasetSA/season-2324.csv')
-    df2425 = pd.read_csv('02-Serie A/DatasetSA/season-2425.csv')
+    #df2223 = pd.read_csv('02-Serie A/DatasetSA/season-2223.csv')
+    #df2324 = pd.read_csv('02-Serie A/DatasetSA/season-2324.csv')
+    #df2425 = pd.read_csv('02-Serie A/DatasetSA/season-2425.csv')
     df2526 = pd.read_csv('02-Serie A/DatasetSA/season-2526.csv')
 
-    i=22
-    for db in [df2223, df2324, df2425, df2526]:
-        print(i)
-        df = modify_DB(db)
-        df.to_csv(r"./02-Serie A/DatasetSA/serieA_"+f"{i}"+f"{i+1}"+"_clean_new.csv", index=False)
-        print("file : "+"serieA_"+f"{i}"+f"{i+1}"+"_clean.csv"+" salvato correttamente")
-        i = i+1
+    #i=22
+    #for db in [df2223, df2324, df2425, df2526]:
+     #   print(i)
+     #   df = modify_DB(db)
+     #   df.to_csv(r"./02-Serie A/DatasetSA/serieA_"+f"{i}"+f"{i+1}"+"_clean_new2.csv", index=False)
+     #   print("file : "+"serieA_"+f"{i}"+f"{i+1}"+"_clean.csv"+" salvato correttamente")
+     #   i = i+1
     #print(df)
+
+    i = 25
+    df = modify_DB(df2526, [3, 5, 10])
+    df.to_csv(r"./02-Serie A/DatasetSA/serieA_"+f"{i}"+f"{i+1}"+"_clean_new2.csv", index=False)
+    print("file : "+"serieA_"+f"{i}"+f"{i+1}"+"_clean.csv"+" salvato correttamente")
