@@ -270,4 +270,4 @@ def predict_winner_probabilities(ergast, year, raceNumber):
 
 if __name__ == "__main__":
     ergast = Ergast()
-    predict_winner_probabilities(ergast, 2025, 23)
+    predict_winner_probabilities(ergast, 2025, 24)

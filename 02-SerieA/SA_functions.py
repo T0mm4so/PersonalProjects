@@ -100,7 +100,7 @@ def add_form(db, df_long_norm, n):
     db[f"GS{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
     db[f"GS{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
 
-def modify_DB(df_csv, n):
+def modify_DB(df_csv, n, giornata):
     features = ['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'FTR'] #Half Time Result (H=Home Win, D=Draw, A=Away Win)
     df_csv = df_csv[features]
     db = df_csv.copy()
