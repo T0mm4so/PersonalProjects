@@ -2,8 +2,9 @@ import SA_functions
 import pandas as pd
 import os
 base_path = '02-SerieA\DatasetSA'
+MAX_GOALS = 15
 
-def pred_with_current_season(n, giornata, createDB):
+def pred_with_current_season(n, giornata, UnderOver, createDB):
     if createDB:
         df2526 = pd.read_csv('02-SerieA/DatasetSA/season-2526.csv')
         i = 25
@@ -15,7 +16,9 @@ def pred_with_current_season(n, giornata, createDB):
     dfNextMatch = df2526[df2526["giornata"] == giornata]
     df2526 = df2526[df2526["giornata"] < giornata]
     db = SA_functions.result_matchday(df2526, giornata, dfNextMatch)
-    SA_functions.prob_winner_poisson(db, giornata)
+    #SA_functions.prob_winner_poisson(db, MAX_GOALS)
+    for i in UnderOver:
+        SA_functions.prob_under_over_x(i, db, MAX_GOALS)
 
 
 def pred_with_last_3_season(n):
@@ -40,8 +43,8 @@ def pred_with_last_3_season(n):
     df_complete = pd.concat([df2223, df2324, df2425, df2526], ignore_index=True)
 
     db = SA_functions.result_matchday(df_complete, 14, dfNextMatch)
-    SA_functions.prob_winner_poisson(db, 15)
+    SA_functions.prob_winner_poisson(db, MAX_GOALS)
 
 if __name__ == "__main__":
-    pred_with_current_season([3, 5, 10], 15, createDB=0)
+    pred_with_current_season([3, 5, 10], 15, [0.5, 1.5, 2.5], createDB=0)
     #pred_with_last_3_season([3, 5, 10])

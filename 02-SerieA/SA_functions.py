@@ -210,7 +210,7 @@ def prob_winner_poisson(db, max_goals):
         db.loc[index, "Ptot"] = (PAH + VA + VH)*100
 
     # Stampa i risultati
-    print("\nProbabilità vittoria)")
+    print("\nProbabilita' vittoria)")
     print("Home       | Away       | P Home   | P Away   | P Draw")
     print("--------------------------------------------------------")
     for _, row in db.iterrows():
@@ -224,3 +224,34 @@ def poisson(k, lba):
     #p = (lba ** k) * math.exp(-lba) / math.factorial(k)
     p = psn.pmf(k, lba)
     return p
+
+def prob_under_over_x(x, db, max_goals):
+    for index, row in db.iterrows():
+        PO = 0.0
+        PU = 0.0
+
+        xGH = row["xGH"]
+        xGA = row["xGA"]
+
+        for i in range(max_goals):
+            for j in range(max_goals):
+                
+                prob = poisson(i, xGH) * poisson(j, xGA)
+                
+                if i + j > x:
+                    PO += prob
+                elif i + j < x:
+                    PU += prob
+        
+        db.loc[index, "Under"] = PU*100
+        db.loc[index, "Over"] = PO*100
+
+    # Stampa i risultati
+    print("\nProbabilita' Under Over "+(str)(x))
+    print("Home       | Away       | P Under   | P over")
+    print("----------------------------------------------------")
+    for _, row in db.iterrows():
+        print(f"{row['HomeTeam']:<10} | {row['AwayTeam']:<10} | "
+              f"{row['Under']:.2f}    | {row['Over']:.2f}    ")    
+            
+    return
