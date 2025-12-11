@@ -1,15 +1,24 @@
 import pandas as pd
 import numpy as np
 from xgboost import XGBRegressor
+import xgboost as xgb
 from scipy.stats import poisson as psn
-
-def train(df_all):    
-    features = [
+features = [
         'giornata', 'HP', 'AP', 'PCH', 'PCA', 'MH', 'MA',
         'PL3MH', 'PL3MA', 'GF3MH', 'GF3MA', 'GS3MH', 'GS3MA',
         'PL5MH', 'PL5MA', 'GF5MH', 'GF5MA', 'GS5MH', 'GS5MA',
         'PL10MH', 'PL10MA', 'GF10MH', 'GF10MA', 'GS10MH', 'GS10MA',
     ]
+
+squadre_correnti = [
+    "Inter", "Milan", "Juventus", "Atalanta", "Bologna", "Roma",
+    "Lazio", "Napoli", "Torino", "Genoa", "Pisa", "Cagliari",
+    "Verona", "Empoli", "Fiorentina", "Lecce", "Sassuolo",
+    "Udinese", "Cremonese", "Parma"
+]
+
+def train(df_all):    
+    #per features vedi variabile globale
     
     X = df_all[features]
     
@@ -35,25 +44,24 @@ def train(df_all):
     )
     model_away.fit(X, y_away)
     
-    # Restituisce entrambi i modelli e le feature
     return model_home, model_away, X.columns.tolist()
 
-def result_matchday(df_input, giornata, dfnextMatch):
-    model_home, model_away, training_features = train(df_input)
+#def fine_tuning(df_all, model_home, model_away):
 
-    numerical_features = [
-        'giornata', 'HP', 'AP', 'PCH', 'PCA', 'MH', 'MA',
-        'PL3MH', 'PL3MA', 'GF3MH', 'GF3MA', 'GS3MH', 'GS3MA',
-        'PL5MH', 'PL5MA', 'GF5MH', 'GF5MA', 'GS5MH', 'GS5MA',
-        'PL10MH', 'PL10MA', 'GF10MH', 'GF10MA', 'GS10MH', 'GS10MA',
-    ]
+    
+ #   return finetuned_home, finetuned_away
+
+def result_matchday(df_input, giornata, dfnextMatch, model_home, model_away, trainig_features):
+    #model_home, model_away, training_features = train(df_input)
+
+    #per features vedi variabile globale
     
     # Prepara le feature di previsione (dfNextMatch)
-    X_num = dfnextMatch[numerical_features]
+    X_num = dfnextMatch[features]
     X_team = pd.get_dummies(dfnextMatch[['HomeTeam', 'AwayTeam']], columns=['HomeTeam', 'AwayTeam'], drop_first=True)
     X_predict = pd.concat([X_num, X_team], axis=1)
 
-    X_final = X_predict.reindex(columns=training_features, fill_value=0)
+    X_final = X_predict.reindex(columns=trainig_features, fill_value=0)
 
     predicted_home = model_home.predict(X_final)
     predicted_away = model_away.predict(X_final)
@@ -211,11 +219,11 @@ def prob_winner_poisson(db, max_goals):
 
     # Stampa i risultati
     print("\nProbabilita' vittoria)")
-    print("Home       | Away       | P Home   | P Away   | P Draw")
+    print("Home       | Away       | P Home   | P Draw   | P Away")
     print("--------------------------------------------------------")
     for _, row in db.iterrows():
         print(f"{row['HomeTeam']:<10} | {row['AwayTeam']:<10} | "
-              f"{row['VH']:.2f}    | {row['VA']:.2f}    | {row['PAH']:.2f}")    
+              f"{row['VH']:.2f}    | {row['PAH']:.2f}    | {row['VA']:.2f}")    
             
     return
 
