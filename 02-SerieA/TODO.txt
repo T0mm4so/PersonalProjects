@@ -1,6 +1,3 @@
 Aggiunta classifica dinamica giornata per giornata
 Colonne:
-	- PH (punti squadra di casa)
-	- PA (punti squadra fuori casa)
-	- CH (posizione in classifica squadra di casa)
-	- CA (posizione in classifica squadra fuori casa)
+	- Vittorie in casa e fuori
