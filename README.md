@@ -11,3 +11,5 @@ Both case studies share a common academic goal:
 - evaluating model assumptions and limitations
 
 The projects are developed with an emphasis on clarity, reproducibility, and scientific methodology rather than real-world deployment.
+
+Each folder represents a standalone academic experiment and should be interpreted as a didactic example rather than a production-ready system.
