@@ -1,4 +1,3 @@
-# Ignora tutti i file CSV
 *.csv
 SA_PuliziaDati_script.py
 SA_v1.0.0.py
@@ -6,8 +5,8 @@ SA_v1.1.0.py
 SA_v1.2.0.py
 Serie-A.pdf
 TODO.txt
-_pycache_/
-**/ipynb_checkpoints/
+__pycache__/
+**/.ipynb_checkpoints/
 F1Prevision.ipynb
 F1_v1.2.1.py
 F1_v1.1.0.py
@@ -16,3 +15,4 @@ F1_v1.0.0.ipynb
 !season-2324.csv
 !season-2425.csv
 !season-2526.csv
+!season-2526_complete.csv
