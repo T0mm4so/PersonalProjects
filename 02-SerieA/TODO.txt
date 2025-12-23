@@ -1,3 +1,0 @@
-Aggiunta classifica dinamica giornata per giornata
-Colonne:
-	- Vittorie in casa e fuori

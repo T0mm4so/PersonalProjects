@@ -5,6 +5,13 @@ SA_v1.0.0.py
 SA_v1.1.0.py
 SA_v1.2.0.py
 Serie-A.pdf
+TODO.txt
+_pycache_/
+**/ipynb_checkpoints/
+F1Prevision.ipynb
+F1_v1.2.1.py
+F1_v1.1.0.py
+F1_v1.0.0.ipynb
 !season-2223.csv
 !season-2324.csv
 !season-2425.csv
