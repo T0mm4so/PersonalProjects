@@ -76,7 +76,7 @@ Advanced indicators of offensive production and defensive solidity:
 > **Important:** All rolling statistics and standings-based features are calculated in **lagged mode**. This means they only include data available *before* the start of the event being predicted, ensuring the model's validity in real-world scenarios.
 
 ### Time-Window Analysis
-The models use multiple time windows (3, 5, and 10 matches) to balance:
+The models use multiple time windows (3, 5, and 10 matches/races) to balance:
 * **Short-term Form:** Capturing immediate physical and mental momentum.
 * **Long-term Class:** Determining the structural technical value of the driver or squad.
 
