@@ -22,7 +22,6 @@ squadre_correnti = [
 ]
 
 def train(df_all):    
-    #per features vedi variabile globale
     
     X = df_all[features]
     
@@ -52,10 +51,7 @@ def train(df_all):
 
 def result_matchday(df_input, giornata, dfnextMatch, model_home, model_away, trainig_features):
     #model_home, model_away, training_features = train(df_input)
-
-    #per features vedi variabile globale
     
-    # Prepara le feature di previsione (dfNextMatch)
     X_num = dfnextMatch[features]
     X_team = pd.get_dummies(dfnextMatch[['HomeTeam', 'AwayTeam']], columns=['HomeTeam', 'AwayTeam'], drop_first=True)
     X_predict = pd.concat([X_num, X_team], axis=1)
@@ -68,8 +64,7 @@ def result_matchday(df_input, giornata, dfnextMatch, model_home, model_away, tra
     dfnextMatch['xGH'] = np.maximum(0, predicted_home) 
     dfnextMatch['xGA'] = np.maximum(0, predicted_away) 
 
-    # Stampa i risultati
-    print("\n Goal previsti (Expected Goals - xG)")
+    print("\nExpected Goals - xG")
     print("Home       | Away       | xG Home | xG Away")
     print("---------------------------------------------")
     for _, row in dfnextMatch.iterrows():
@@ -262,8 +257,7 @@ def prob_winner_poisson(db, max_goals):
         db.loc[index, "PAH"] = PAH*100
         db.loc[index, "Ptot"] = (PAH + VA + VH)*100
 
-    # Stampa i risultati
-    print("\nProbabilita' vittoria")
+    print("\nWinning probability")
     print("Home       | Away       | P Home   | P Draw   | P Away")
     print("--------------------------------------------------------")
     for _, row in db.iterrows():
@@ -299,8 +293,7 @@ def prob_under_over_x(x, db, max_goals):
         db.loc[index, "Under"] = PU*100
         db.loc[index, "Over"] = PO*100
 
-    # Stampa i risultati
-    print("\nProbabilita' Under Over "+(str)(x))
+    print("\Probability Under Over "+(str)(x))
     print("Home       | Away       | P Under   | P over")
     print("----------------------------------------------------")
     for _, row in db.iterrows():
