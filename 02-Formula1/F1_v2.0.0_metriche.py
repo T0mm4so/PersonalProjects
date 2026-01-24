@@ -52,11 +52,6 @@ def get_last_3_years_results(ergast, race_name, latest_year=2025):
 
 
 def create_DF(year, ergast, lastRaceNB, n_past_seasons=3):
-    """
-    Crea il DataFrame per la stagione corrente + ultime n stagioni
-    Calcola feature rolling e track-history per ogni gara
-    """
-    # --- 1. Scarico gare stagione corrente ---
     cache_dir = "cache"
 
     races = ergast.get_race_schedule(year)
@@ -81,7 +76,6 @@ def create_DF(year, ergast, lastRaceNB, n_past_seasons=3):
         temp_results = ergast.get_race_results(season=year, round=rnd + 1)
         temp = pd.DataFrame(temp_results.content[0])
 
-        # Sprint merge
         sprint = ergast.get_sprint_results(season=year, round=rnd + 1)
         if sprint.content and sprint.description['round'][0] == rnd + 1:
             temp = pd.merge(temp, sprint.content[0], on='driverCode', how='left')
@@ -104,17 +98,12 @@ def create_DF(year, ergast, lastRaceNB, n_past_seasons=3):
     past_seasons = [pd.read_csv(f) for f in past_seasons_files]
     past_seasons_filtered = [df[df['driverCode'].isin(active_drivers)] for df in past_seasons]
 
-    # --- 3. Concat totale ---
     df_all_races = pd.concat([*past_seasons_filtered, df_current], ignore_index=True)
 
-    # --- 4. Ordinamento corretto ---
     df_all_races = df_all_races.sort_values(by=['driverCode', 'season', 'round'])
 
-    # --- 5. Calcolo feature rolling ---
-    # --- 5. Calcolo feature rolling solo su stagione corrente ---
     df_all_races['position_change'] = df_all_races['grid'] - df_all_races['position']
 
-    # Rolling per piloti (solo dati validi)
     df_all_races['total_points'] = df_all_races.groupby('driverCode')['points'].cumsum()
     df_all_races['total_points_team'] = df_all_races.groupby('constructorId')['points'].cumsum()
     df_all_races['points_mean_3'] = df_all_races.groupby('driverCode')['points'] \
@@ -130,7 +119,6 @@ def create_DF(year, ergast, lastRaceNB, n_past_seasons=3):
     df_all_races['team_pos_mean_3'] = df_all_races.groupby('constructorId')['position'] \
         .rolling(3, min_periods=1).mean().reset_index(level=0, drop=True)
 
-    # --- 6. Storico pista ---
     df_past = get_last_3_years_results(ergast, next_race_name, latest_year=year-1)
     if not df_past.empty:
         avg_track_perf = (
@@ -172,20 +160,16 @@ def train_winner_model(ergast, year, lastRaceNB):
     X = df_final[features]
     y = df_final["is_winner"]
 
-    # One-hot encoding driver
     X_with_driver = pd.get_dummies(df_final[['driverCode']], columns=['driverCode'], drop_first=True)
     X = pd.concat([X, X_with_driver], axis=1)
 
-    #TRAIN-TEST SPLIT QUI!
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.30, random_state=42, stratify=y
     )
 
-    # Modello
     model = RandomForestClassifier(n_estimators=400, random_state=42)
     model.fit(X_train, y_train)
 
-    #Metriche
     y_pred = model.predict(X_test)
     y_prob = model.predict_proba(X_test)[:, 1]
 
@@ -304,7 +288,6 @@ def last_n_season_data(ergast, last_year, n_season):
             temp_results = ergast.get_race_results(season=year, round=rnd + 1)
             temp = pd.DataFrame(temp_results.content[0])
 
-            # Sprint merge
             sprint = ergast.get_sprint_results(season=year, round=rnd + 1)
             if sprint.content and sprint.description['round'][0] == rnd + 1:
                 temp = pd.merge(temp, sprint.content[0], on='driverCode', how='left')
@@ -313,12 +296,10 @@ def last_n_season_data(ergast, last_year, n_season):
 
             temp.rename(columns={k: v for k, v in rename_map.items() if k in temp.columns}, inplace=True)
 
-            # Metadati
             temp['round'] = rnd + 1
             temp['race'] = race.replace(" Grand Prix", "")
             temp['season'] = year
 
-            # Evita KeyError
             for col in features:
                 if col not in temp.columns:
                     temp[col] = 0

@@ -82,8 +82,6 @@ def create_DF(year, ergast, lastRaceNB):
     df_current = pd.concat(results, ignore_index=True)
     active_drivers = set(df_current['driverCode'])
 
-    # --- 4. Ordinamento corretto ---
-
     df_all_races = pd.concat(results, ignore_index=True)
     df_all_races = df_all_races.sort_values(by=['driverCode', 'round'])
 
@@ -97,7 +95,6 @@ def create_DF(year, ergast, lastRaceNB):
     df_all_races['poschg_mean_15'] = df_all_races.groupby('driverCode')['position_change'].rolling(15, min_periods=1).mean().reset_index(level=0, drop=True)
     df_all_races['team_pos_mean_3'] = df_all_races.groupby('constructorId')['position'].rolling(3, min_periods=1).mean().reset_index(level=0, drop=True)
 
-    # Storico pista
     df_past = get_last_3_years_results(ergast, next_race_name, latest_year=year-1)
     if not df_past.empty:
         avg_track_perf = (
@@ -144,8 +141,6 @@ def train_winner_model(ergast, year, lastRaceNB):
 
     X_with_driver = pd.get_dummies(df_final[['driverCode']], columns=['driverCode'], drop_first=True)
     X = pd.concat([X, X_with_driver], axis=1)
-
-    #TRAIN-TEST SPLIT QUI!
 
     #model = RandomForestClassifier(n_estimators=400, random_state=42)
     model = XGBClassifier(
