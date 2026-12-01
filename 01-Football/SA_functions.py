@@ -16,9 +16,9 @@ features = [
 
 squadre_correnti = [
     "Inter", "Milan", "Juventus", "Atalanta", "Bologna", "Roma",
-    "Lazio", "Napoli", "Torino", "Genoa", "Pisa", "Cagliari",
-    "Verona", "Empoli", "Fiorentina", "Lecce", "Sassuolo",
-    "Udinese", "Cremonese", "Parma"
+    "Lazio", "Napoli", "Torino", "Genoa", "Venezia", "Cagliari",
+    "Monza", "Empoli", "Fiorentina", "Lecce", "Sassuolo",
+    "Udinese", "Frosinone", "Parma"
 ]
 
 def train(df_all):    

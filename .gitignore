@@ -16,3 +16,8 @@ F1_v1.0.0.ipynb
 !season-2425.csv
 !season-2526.csv
 !season-2526_complete.csv
+.venv/
+.venv312/
+
+/.venv
+/.venv312
