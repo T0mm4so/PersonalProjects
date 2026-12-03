@@ -74,79 +74,56 @@ def result_matchday(df_input, giornata, dfnextMatch, model_home, model_away, tra
     return dfnextMatch
 
 def add_form(db, df_long_norm, n):
+    df_long = df_long_norm.copy()
 
-    df_long = df_long_norm.drop_duplicates(subset=["giornata", "Team"], keep='last')
-    form_col = f"Form{n}"
-    df_long[form_col] = (
-        df_long.groupby("Team")["Points"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    
-    form = df_long.set_index(["giornata", "Team"])[form_col]
-    db[f"PL{n}MH"] = db.apply(lambda row: form.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"PL{n}MA"] = db.apply(lambda row: form.loc[(row["giornata"], row["AwayTeam"])], axis=1)
-    
-    df_long[f"FormGF{n}"] = (
-        df_long.groupby("Team")["GoalFatti"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    form_gf = df_long.set_index(["giornata", "Team"])[f"FormGF{n}"]
-    db[f"GF{n}MH"] = db.apply(lambda row: form_gf.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"GF{n}MA"] = db.apply(lambda row: form_gf.loc[(row["giornata"], row["AwayTeam"])], axis=1)
+    stats = [
+        ("Points", f"PL{n}"),
+        ("GoalFatti", f"GF{n}"),
+        ("GoalSubiti", f"GS{n}"),
+        ("TiriFatti", f"TF{n}"),
+        ("TiriSubiti", f"TS{n}"),
+        ("TiriFattiPorta", f"TFP{n}"),
+        ("TiriSubitiPorta", f"TSP{n}"),
+    ]
 
-    df_long[f"FormGS{n}"] = (
-        df_long.groupby("Team")["GoalSubiti"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    form_gs = df_long.set_index(["giornata", "Team"])[f"FormGS{n}"]
-    db[f"GS{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"GS{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
+    home_idx = pd.MultiIndex.from_arrays([db.index, db["HomeTeam"]])
+    away_idx = pd.MultiIndex.from_arrays([db.index, db["AwayTeam"]])
 
-    #TODO: tiri fatti/subiti + on target fatti/subiti
+    for src_col, prefix in stats:
+        rolling_vals = (
+            df_long.groupby("Team")[src_col]
+            .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
+        )
+        lookup = pd.Series(
+            rolling_vals.values,
+            index=pd.MultiIndex.from_arrays([df_long["match_idx"], df_long["Team"]]),
+        )
+        db[f"{prefix}MH"] = lookup.reindex(home_idx).values
+        db[f"{prefix}MA"] = lookup.reindex(away_idx).values
 
-    #Tiri fatti
-    df_long[f"FormTF{n}"] = (
-        df_long.groupby("Team")["TiriFatti"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    form_gs = df_long.set_index(["giornata", "Team"])[f"FormTF{n}"]
-    db[f"TF{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"TF{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
-    
-    #Tiri subiti
-    df_long[f"FormTS{n}"] = (
-        df_long.groupby("Team")["TiriSubiti"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    form_gs = df_long.set_index(["giornata", "Team"])[f"FormTS{n}"]
-    db[f"TS{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"TS{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
-
-    #Tiri fatti in porta
-    df_long[f"FormTFP{n}"] = (
-        df_long.groupby("Team")["TiriFattiPorta"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    form_gs = df_long.set_index(["giornata", "Team"])[f"FormTFP{n}"]
-    db[f"TFP{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"TFP{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
-
-    #Tiri subiti in porta
-    df_long[f"FormTSP{n}"] = (
-        df_long.groupby("Team")["TiriSubitiPorta"]
-        .transform(lambda s: s.shift().rolling(n, min_periods=2).mean().fillna(0).round(2))
-    )
-    form_gs = df_long.set_index(["giornata", "Team"])[f"FormTSP{n}"]
-    db[f"TSP{n}MH"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["HomeTeam"])], axis=1)
-    db[f"TSP{n}MA"] = db.apply(lambda row: form_gs.loc[(row["giornata"], row["AwayTeam"])], axis=1)
 
 def modify_DB(df_csv, n, giornata):
     feature = ['Date', 'HomeTeam', 'AwayTeam', 'FTHG', 'FTAG', 'FTR', 'HS', 'AS', 'HST', 'AST'] #Half Time Result (H=Home Win, D=Draw, A=Away Win)
-    df_csv = df_csv[feature]
-    db = df_csv.copy()
+    has_giornata = 'giornata' in df_csv.columns
+    cols_to_keep = feature + (['giornata'] if has_giornata else [])
+    db = df_csv[cols_to_keep].reset_index(drop=True).copy()
 
-    block_size = 10
-    db['giornata'] = (db.reset_index(drop=True).index // block_size) + 1
+    num_teams = len(set(db['HomeTeam'].dropna()).union(db['AwayTeam'].dropna()))
+    half_table = max(1, num_teams // 2)
+
+    # Calcola la giornata dal numero di partite giocate da ciascuna squadra (senza block_size)
+    played = {}
+    inferred_rounds = []
+    for _, row in db.iterrows():
+        h, a = row["HomeTeam"], row["AwayTeam"]
+        played[h] = played.get(h, 0) + 1
+        played[a] = played.get(a, 0) + 1
+        inferred_rounds.append(max(played[h], played[a]))
+
+    if has_giornata:
+        db['giornata'] = db['giornata'].fillna(pd.Series(inferred_rounds, index=db.index)).astype(int)
+    else:
+        db['giornata'] = inferred_rounds
 
     #risultato intero
     db["FTR_I"] = db["FTR"].map({"H": 1, "D": 0, "A": 2})
@@ -184,35 +161,37 @@ def modify_DB(df_csv, n, giornata):
                 .sort_values(by="Punti", ascending=False)
                 .reset_index(drop=True)
         )
-        db.loc[i, "PCH"] = ranking.index[ranking["Squadra"] == home][0] + 1
-        db.loc[i, "PCA"] = ranking.index[ranking["Squadra"] == away][0] + 1
+        pos_h = ranking.index[ranking["Squadra"] == home][0]
+        pos_a = ranking.index[ranking["Squadra"] == away][0]
+        db.loc[i, "PCH"] = pos_h + 1
+        db.loc[i, "PCA"] = pos_a + 1
 
-        db.loc[i, "MH"] = int((ranking.index[ranking["Squadra"] == home][0])/10) + 1
-        db.loc[i, "MA"] = int((ranking.index[ranking["Squadra"] == away][0])/10) + 1
+        db.loc[i, "MH"] = 1 if pos_h < half_table else 2
+        db.loc[i, "MA"] = 1 if pos_a < half_table else 2
     
         if result == 1:
             points[home] += 3
         elif result == 2:
             points[away] += 3
-        else:
+        elif result == 0:
             points[home] += 1
             points[away] += 1
 
-
-    
-    # punti delle squadre nelle ultime n partite (3,7,15)
-    df_home = db[["giornata", "HomeTeam", "FTR_I", "FTHG", "FTAG", "HS", "AS", "HST", "AST"]].copy()
+    # punti e statistiche delle squadre nelle ultime n partite (in ordine cronologico)
+    df_home = db[["HomeTeam", "FTR_I", "FTHG", "FTAG", "HS", "AS", "HST", "AST"]].copy()
+    df_home["match_idx"] = db.index
     df_home["Team"] = df_home["HomeTeam"]
-    df_home["Points"] = df_home["FTR_I"].map({1:3, 0:1, 2:0})
+    df_home["Points"] = df_home["FTR_I"].map({1: 3, 0: 1, 2: 0})
     df_home["GoalFatti"] = df_home["FTHG"]
     df_home["GoalSubiti"] = df_home["FTAG"]
     df_home["TiriFatti"] = df_home["HS"]
     df_home["TiriSubiti"] = df_home["AS"]
     df_home["TiriFattiPorta"] = df_home["HST"]
     df_home["TiriSubitiPorta"] = df_home["AST"]
-    df_home = df_home[["giornata", "Team", "Points", "GoalFatti", "GoalSubiti", "TiriFatti", "TiriSubiti", "TiriFattiPorta", "TiriSubitiPorta"]]
+    df_home = df_home[["match_idx", "Team", "Points", "GoalFatti", "GoalSubiti", "TiriFatti", "TiriSubiti", "TiriFattiPorta", "TiriSubitiPorta"]]
     
-    df_away = db[["giornata", "AwayTeam", "FTR_I", "FTAG", "FTHG", "HS", "AS", "HST", "AST"]].copy()
+    df_away = db[["AwayTeam", "FTR_I", "FTAG", "FTHG", "HS", "AS", "HST", "AST"]].copy()
+    df_away["match_idx"] = db.index
     df_away["Team"] = df_away["AwayTeam"]
     df_away["GoalFatti"] = df_away["FTAG"]
     df_away["GoalSubiti"] = df_away["FTHG"]
@@ -220,11 +199,11 @@ def modify_DB(df_csv, n, giornata):
     df_away["TiriSubiti"] = df_away["HS"]
     df_away["TiriFattiPorta"] = df_away["AST"]
     df_away["TiriSubitiPorta"] = df_away["HST"]
-    df_away["Points"] = df_away["FTR_I"].map({2:3, 0:1, 1:0})
-    df_away = df_away[["giornata", "Team", "Points", "GoalFatti", "GoalSubiti", "TiriFatti", "TiriSubiti", "TiriFattiPorta", "TiriSubitiPorta"]]
+    df_away["Points"] = df_away["FTR_I"].map({2: 3, 0: 1, 1: 0})
+    df_away = df_away[["match_idx", "Team", "Points", "GoalFatti", "GoalSubiti", "TiriFatti", "TiriSubiti", "TiriFattiPorta", "TiriSubitiPorta"]]
     
-    # dataset long
-    df_long = pd.concat([df_home, df_away]).sort_values(by="giornata")
+    # dataset long ordinato cronologicamente per partita
+    df_long = pd.concat([df_home, df_away], ignore_index=True).sort_values(by="match_idx")
     
     for i in n:
         add_form(db, df_long, i)

@@ -7,88 +7,161 @@ import os
 import json
 import joblib
 
-base_path = r'01-Football\DatasetSA'
+base_path = os.path.join("01-Football", "Datasets")
+models_path = os.path.join("01-Football", "Models")
 MAX_GOALS = 15
 
-def pred_with_current_season(n, giornata, UnderOver, createDB):
-    if createDB:
-        df2627 = pd.read_csv(os.path.join(base_path, 'season_2627_v1.csv'))
-        i = 26
-        df = SA_functions.modify_DB(df2627, n, giornata)
-        df.to_csv(os.path.join(base_path, f"serieA_{i}{i+1}_clean_new.csv"), index=False)
-        print(f"file : serieA_{i}{i+1}_clean_new.csv salvato correttamente")
+LEAGUE_ALIASES = {
+    "SA": ("SA", "Serie A"),
+    "SERIE_A": ("SA", "Serie A"),
+    "SERIEA": ("SA", "Serie A"),
+    "LL": ("LL", "LaLiga"),
+    "LALIGA": ("LL", "LaLiga"),
+    "PL": ("PL", "Premier League"),
+    "PREMIER": ("PL", "Premier League"),
+    "BL": ("BL", "Bundesliga"),
+    "BUNDESLIGA": ("BL", "Bundesliga"),
+    "L1": ("L1", "Ligue 1"),
+    "LIGUE1": ("L1", "Ligue 1"),
+}
 
-    df2627 = pd.read_csv(os.path.join(base_path, 'serieA_2627_clean_new.csv'))
-    dfNextMatch = df2627[df2627["giornata"] == giornata]
-    df2627 = df2627[df2627["giornata"] < giornata]
-    db = SA_functions.result_matchday(df2627, giornata, dfNextMatch)
+
+def get_league_config(league="SA"):
+    key = league.strip().upper().replace(" ", "_")
+    prefix, display_name = LEAGUE_ALIASES.get(key, (key, key))
+
+    data_dir = os.path.join(base_path, prefix)
+    model_dir = os.path.join(models_path, prefix)
+
+    if prefix == "SA":
+        return {
+            "prefix": "SA",
+            "name": display_name,
+            "data_dir": data_dir,
+            "model_dir": model_dir,
+            "historical_raw": [
+                "SA_season_2223.csv",
+                "SA_season_2324.csv",
+                "SA_season_2425.csv",
+                "SA_season_2526_v2.csv",
+            ],
+            "historical_clean": [
+                "SA_serieA_2223_clean_new.csv",
+                "SA_serieA_2324_clean_new.csv",
+                "SA_serieA_2425_clean_new.csv",
+                "SA_serieA_2526_clean_new.csv",
+            ],
+            "current_stats": "SA_season_2627_v1.csv",
+            "current_schedule": "SA_season_2627.csv",
+            "current_clean": "SA_serieA_2627_clean_new.csv",
+            "cols_file": os.path.join(model_dir, "SA_colonne_xgb_with_shots.pkl"),
+            "model_home": os.path.join(model_dir, "SA_model_home_with_shots.model"),
+            "model_away": os.path.join(model_dir, "SA_model_away_with_shots.model"),
+        }
+
+    s2526_v2 = f"{prefix}_season_2526_v2.csv"
+    s2526_file = s2526_v2 if os.path.exists(os.path.join(data_dir, s2526_v2)) else f"{prefix}_season_2526.csv"
+
+    return {
+        "prefix": prefix,
+        "name": display_name,
+        "data_dir": data_dir,
+        "model_dir": model_dir,
+        "historical_raw": [
+            f"{prefix}_season_2223.csv",
+            f"{prefix}_season_2324.csv",
+            f"{prefix}_season_2425.csv",
+            s2526_file,
+        ],
+        "historical_clean": [
+            f"{prefix}_2223_clean_new.csv",
+            f"{prefix}_2324_clean_new.csv",
+            f"{prefix}_2425_clean_new.csv",
+            f"{prefix}_2526_clean_new.csv",
+        ],
+        "current_stats": f"{prefix}_season_2627_v1.csv",
+        "current_schedule": f"{prefix}_season_2627.csv",
+        "current_clean": f"{prefix}_2627_clean_new.csv",
+        "cols_file": os.path.join(model_dir, f"{prefix}_colonne_xgb_with_shots.pkl"),
+        "model_home": os.path.join(model_dir, f"{prefix}_model_home_with_shots.model"),
+        "model_away": os.path.join(model_dir, f"{prefix}_model_away_with_shots.model"),
+    }
+
+
+def _load_current_season_with_schedule(cfg, n, giornata):
+    df_curr = pd.read_csv(os.path.join(cfg["data_dir"], cfg["current_stats"]))
+    schedule_path = os.path.join(cfg["data_dir"], cfg["current_schedule"])
+    if os.path.exists(schedule_path):
+        df_sched = pd.read_csv(schedule_path)
+        df_sched = df_sched[df_sched["giornata"] >= giornata]
+        df_curr = pd.concat([df_curr, df_sched], ignore_index=True)
+    return SA_functions.modify_DB(df_curr, n, giornata)
+
+
+def pred_with_current_season(n, giornata, UnderOver, createDB, league="SA"):
+    cfg = get_league_config(league)
+    if createDB:
+        df_curr = pd.read_csv(os.path.join(cfg["data_dir"], cfg["current_stats"]))
+        df = SA_functions.modify_DB(df_curr, n, giornata)
+        out_name = cfg["current_clean"]
+        df.to_csv(os.path.join(cfg["data_dir"], out_name), index=False)
+        print(f"file : {out_name} salvato correttamente")
+
+    df_curr = pd.read_csv(os.path.join(cfg["data_dir"], cfg["current_clean"]))
+    dfNextMatch = df_curr[df_curr["giornata"] == giornata]
+    df_curr = df_curr[df_curr["giornata"] < giornata]
+    db = SA_functions.result_matchday(df_curr, giornata, dfNextMatch)
     #SA_functions.prob_winner_poisson(db, MAX_GOALS)
     for i in UnderOver:
         SA_functions.prob_under_over_x(i, db, MAX_GOALS)
 
-def pred_train_5_season(n, giornata, UnderOver, createDB, createModel):
+
+def pred_train_5_season(n, giornata, UnderOver, createDB, createModel, league="SA"):
+    cfg = get_league_config(league)
     if createDB:
-        df2223 = pd.read_csv(os.path.join(base_path, 'season_2223.csv'))
-        df2324 = pd.read_csv(os.path.join(base_path, 'season_2324.csv'))
-        df2425 = pd.read_csv(os.path.join(base_path, 'season_2425.csv'))
-        df2526 = pd.read_csv(os.path.join(base_path, 'season_2526_v2.csv'))
+        for raw_name, clean_name in zip(cfg["historical_raw"], cfg["historical_clean"]):
+            raw_df = pd.read_csv(os.path.join(cfg["data_dir"], raw_name))
+            df = SA_functions.modify_DB(raw_df, n, giornata)
+            df.to_csv(os.path.join(cfg["data_dir"], clean_name), index=False)
+            print(f"file : {clean_name} salvato correttamente")
 
-        i = 22
-        for db in [df2223, df2324, df2425, df2526]:
-            df = SA_functions.modify_DB(db, n, giornata)
-            df.to_csv(os.path.join(base_path, f"serieA_{i}{i+1}_clean_new.csv"), index=False)
-            print(f"file : serieA_{i}{i+1}_clean_new.csv salvato correttamente")
-            i = i + 1
-
-    df2627 = pd.read_csv(os.path.join(base_path, 'season_2627_v1.csv'))
-    df2627_plus = pd.read_csv(os.path.join(base_path, 'season_2627.csv'))
-    df2627_plus = df2627_plus[df2627_plus["giornata"] >= giornata]
-    df2627 = pd.concat([df2627, df2627_plus], ignore_index=True)
-    df2627 = SA_functions.modify_DB(df2627, n, giornata)
-
-    dfNextMatch = df2627[df2627["giornata"] == giornata]
-    df2627 = df2627[df2627["giornata"] < giornata]
+    df_curr = _load_current_season_with_schedule(cfg, n, giornata)
+    dfNextMatch = df_curr[df_curr["giornata"] == giornata]
+    df_curr = df_curr[df_curr["giornata"] < giornata]
 
     if createModel:
-        df2223 = pd.read_csv(os.path.join(base_path, 'serieA_2223_clean_new.csv'))
-        df2324 = pd.read_csv(os.path.join(base_path, 'serieA_2324_clean_new.csv'))
-        df2425 = pd.read_csv(os.path.join(base_path, 'serieA_2425_clean_new.csv'))
-        df2526 = pd.read_csv(os.path.join(base_path, 'serieA_2526_clean_new.csv'))
-        df_past = pd.concat([df2223, df2324, df2425, df2526, df2627], ignore_index=True)
+        os.makedirs(cfg["model_dir"], exist_ok=True)
+        hist_dfs = [pd.read_csv(os.path.join(cfg["data_dir"], name)) for name in cfg["historical_clean"]]
+        df_past = pd.concat(hist_dfs + [df_curr], ignore_index=True)
         model_home, model_away, x = SA_functions.train(df_past)
-        joblib.dump(x, '01-Football/Models/colonne_xgb_with_shots.pkl')
-        #finetuned_home, finetuned_away = SA_functions.fine_tuning(df2627, model_home, model_away)
-        model_home.save_model("01-Football/Models/model_current_season_home_with_shots.model")
-        model_away.save_model("01-Football/Models/model_current_season_away_with_shots.model")
-        print("modello allenato con successo")
+        joblib.dump(x, cfg["cols_file"])
+        model_home.save_model(cfg["model_home"])
+        model_away.save_model(cfg["model_away"])
+        print(f"modello {cfg['name']} allenato con successo")
 
-    colonne_di_riferimento = joblib.load('01-Football/Models/colonne_xgb_with_shots.pkl')
+    colonne_di_riferimento = joblib.load(cfg["cols_file"])
     model_home = XGBRegressor()
     model_away = XGBRegressor()
-    model_home.load_model("01-Football/Models/model_current_season_home_with_shots.model")
-    model_away.load_model("01-Football/Models/model_current_season_away_with_shots.model")
+    model_home.load_model(cfg["model_home"])
+    model_away.load_model(cfg["model_away"])
 
-    #AGGIUNGERE TRAINIG FEAUTERES
-    db = SA_functions.result_matchday(df2627, giornata, dfNextMatch, model_home, model_away, colonne_di_riferimento)
+    db = SA_functions.result_matchday(df_curr, giornata, dfNextMatch, model_home, model_away, colonne_di_riferimento)
     for i in UnderOver:
         SA_functions.prob_under_over_x(i, db, MAX_GOALS)
     SA_functions.prob_winner_poisson(db, MAX_GOALS)
     return
 
-def predict_matchday_json(n, giornata, under_over=(0.5, 1.5, 2.5, 3.5), output_path=None):
-    df2627 = pd.read_csv(os.path.join(base_path, 'season_2627_v1.csv'))
-    df2627_plus = pd.read_csv(os.path.join(base_path, 'season_2627.csv'))
-    df2627_plus = df2627_plus[df2627_plus["giornata"] >= giornata]
-    df2627 = pd.concat([df2627, df2627_plus], ignore_index=True)
-    df2627 = SA_functions.modify_DB(df2627, n, giornata)
 
-    df_next = df2627[df2627["giornata"] == giornata].copy()
+def predict_matchday_json(n, giornata, under_over=(0.5, 1.5, 2.5, 3.5), output_path=None, league="SA"):
+    cfg = get_league_config(league)
+    df_curr = _load_current_season_with_schedule(cfg, n, giornata)
+    df_next = df_curr[df_curr["giornata"] == giornata].copy()
 
-    colonne_di_riferimento = joblib.load('01-Football/Models/colonne_xgb_with_shots.pkl')
+    colonne_di_riferimento = joblib.load(cfg["cols_file"])
     model_home = XGBRegressor()
     model_away = XGBRegressor()
-    model_home.load_model("01-Football/Models/model_current_season_home_with_shots.model")
-    model_away.load_model("01-Football/Models/model_current_season_away_with_shots.model")
+    model_home.load_model(cfg["model_home"])
+    model_away.load_model(cfg["model_away"])
 
     X_num = df_next[SA_functions.features]
     X_team = pd.get_dummies(df_next[['HomeTeam', 'AwayTeam']], columns=['HomeTeam', 'AwayTeam'], drop_first=True)
@@ -142,6 +215,8 @@ def predict_matchday_json(n, giornata, under_over=(0.5, 1.5, 2.5, 3.5), output_p
         })
 
     payload = {
+        "league": cfg["name"],
+        "league_code": cfg["prefix"],
         "season": "2026/27",
         "giornata": int(giornata),
         "matches": matches,
@@ -156,5 +231,6 @@ def predict_matchday_json(n, giornata, under_over=(0.5, 1.5, 2.5, 3.5), output_p
 
 
 if __name__ == "__main__":
-    #pred_with_current_season([3, 5, 10], 14, [0.5, 1.5, 2.5], createDB=0)
-    pred_train_5_season([3, 5, 10], 14, [0.5, 1.5, 2.5, 3.5], createDB=0, createModel=0)
+    # Esempi league: "SA" (Serie A), "LL" (LaLiga), "PL" (Premier League), "BL" (Bundesliga), "L1" (Ligue 1)
+    #pred_with_current_season([3, 5, 10], 14, [0.5, 1.5, 2.5], createDB=0, league="SA")
+    pred_train_5_season([3, 5, 10], 14, [0.5, 1.5, 2.5, 3.5], createDB=0, createModel=0, league="SA")
