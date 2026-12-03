@@ -93,6 +93,12 @@ def _load_current_season_with_schedule(cfg, n, giornata):
     schedule_path = os.path.join(cfg["data_dir"], cfg["current_schedule"])
     if os.path.exists(schedule_path):
         df_sched = pd.read_csv(schedule_path)
+        played_pairs = set(zip(df_curr["HomeTeam"], df_curr["AwayTeam"]))
+        is_unplayed = [
+            (h, a) not in played_pairs
+            for h, a in zip(df_sched["HomeTeam"], df_sched["AwayTeam"])
+        ]
+        df_sched = df_sched[is_unplayed]
         df_sched = df_sched[df_sched["giornata"] >= giornata]
         df_curr = pd.concat([df_curr, df_sched], ignore_index=True)
     return SA_functions.modify_DB(df_curr, n, giornata)

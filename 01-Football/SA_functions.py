@@ -14,12 +14,8 @@ features = [
     ]
 #'HS', 'AS', 'HST', 'AST'
 
-squadre_correnti = [
-    "Inter", "Milan", "Juventus", "Atalanta", "Bologna", "Roma",
-    "Lazio", "Napoli", "Torino", "Genoa", "Venezia", "Cagliari",
-    "Monza", "Empoli", "Fiorentina", "Lecce", "Sassuolo",
-    "Udinese", "Frosinone", "Parma"
-]
+def get_current_teams(df):
+    return sorted(set(df["HomeTeam"].dropna()).union(df["AwayTeam"].dropna()))
 
 def train(df_all):    
     
